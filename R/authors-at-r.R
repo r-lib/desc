@@ -422,7 +422,16 @@ idesc_del_author <- function(
   )
 
   if (length(wh$index) == 0) {
-    desc_message("Could not find author to remove.")
+    msg <- "Could not find author to remove."
+    patterns <- c(given, family, email, comment, orcid, ror)
+    if (any(grepl("[][(){}.^$|*+?\\\\]", patterns))) {
+      msg <- paste0(
+        msg,
+        "\nAuthor fields are matched as regular expressions. ",
+        "Escape special characters such as parentheses to match them literally."
+      )
+    }
+    desc_message(msg)
   } else {
     au <- if (length(wh$index) == 1) "Author" else "Authors"
     desc_message(

@@ -1,5 +1,8 @@
 # desc (development version)
 
+* When `del_author()` finds no match for a pattern with special characters,
+  it now explains how to match them literally (#150, @odripads).
+
 * If `Config/desc/tidy` is set to `TRUE` in `DESCRIPTION`, then
   `description$write()` and the `desc_*()` functions now automatically
   normalize (reorder and reformat) the fields before writing (#133).
