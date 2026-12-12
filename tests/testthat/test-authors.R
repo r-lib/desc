@@ -365,7 +365,7 @@ test_that("message if not author to delete does not exist", {
   desc <- description$new(test_path("D2"))
   expect_message(
     desc$del_author(given = "G\u00e1bor"),
-    "Could not find author to remove"
+    "^Could not find author to remove[.]\n?$"
   )
 })
 
@@ -614,4 +614,22 @@ test_that("deparse_authors_at_r", {
   desc$set_authors(ppl)
   desc$write(tmp)
   expect_snapshot(readLines(tmp))
+})
+
+test_that("del_author explains literal matches with regexp characters", {
+  desc <- description$new(test_path("D2"))
+  desc$add_author("Research Institute (INBO)", role = "cph")
+  before <- desc$get_authors()
+
+  expect_message(
+    desc$del_author(given = "Research Institute (INBO)"),
+    "regular expressions"
+  )
+  expect_identical(desc$get_authors(), before)
+
+  expect_message(
+    desc$del_author(given = "Research Institute \\(INBO\\)"),
+    "Author removed"
+  )
+  expect_equal(length(desc$get_authors()), length(before) - 1L)
 })
