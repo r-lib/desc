@@ -93,3 +93,98 @@ test_that("write errors if from archive", {
     d$write()
   )
 })
+
+test_that("find_description_entry", {
+  expect_equal(
+    find_description_entry(c(
+      "desc/DESCRIPTION",
+      "desc/tests/testthat/files/DESCRIPTION",
+      "desc/NAMESPACE"
+    )),
+    "desc/DESCRIPTION"
+  )
+  expect_equal(
+    find_description_entry(c("./pkg/DESCRIPTION", "./pkg/NAMESPACE")),
+    "./pkg/DESCRIPTION"
+  )
+  expect_equal(
+    find_description_entry(c("r-lib-desc-bc37e36/DESCRIPTION")),
+    "r-lib-desc-bc37e36/DESCRIPTION"
+  )
+  expect_equal(
+    find_description_entry(c("pkg/DESCRIPTION", "pkg/DESCRIPTION")),
+    "pkg/DESCRIPTION"
+  )
+  expect_null(find_description_entry("DESCRIPTION"))
+  expect_null(find_description_entry("./DESCRIPTION"))
+  expect_null(find_description_entry("pkg/DESCRIPTION/"))
+  expect_null(find_description_entry("pkg/inst/DESCRIPTION"))
+  expect_null(find_description_entry(c("a/DESCRIPTION", "b/DESCRIPTION")))
+  expect_null(find_description_entry("../DESCRIPTION"))
+  expect_null(find_description_entry("./../DESCRIPTION"))
+  expect_null(find_description_entry(".//DESCRIPTION"))
+  expect_null(find_description_entry(character()))
+})
+
+test_that("archives with non-standard filenames (#163)", {
+  tmp <- withr::local_tempdir()
+
+  for (ext in c("tar.gz", "tgz", "zip")) {
+    src <- file.path("fixtures", paste0("pkg_1.0.0.", ext))
+    dst <- file.path(tmp, paste0("pkg.", ext))
+    file.copy(src, dst)
+
+    d <- description$new(dst)
+    expect_equal(d$get("Package"), c(Package = "pkg"))
+    expect_error(d$write(), "Cannot write back DESCRIPTION")
+  }
+
+  expect_error(
+    description$new(file.path("fixtures", "xxx.tar.gz")),
+    "Cannot extract DESCRIPTION from"
+  )
+  expect_error(
+    description$new(file.path("fixtures", "xxx.zip")),
+    "Cannot extract DESCRIPTION from"
+  )
+
+  # Archive with nested DESCRIPTION alongside top-level pkg/DESCRIPTION
+  pkg_dir <- file.path(tmp, "my-pkg-main")
+  nested_dir <- file.path(pkg_dir, "tests")
+  dir.create(nested_dir, recursive = TRUE)
+  writeLines(
+    c("Package: top", "Version: 1.0.0"),
+    file.path(pkg_dir, "DESCRIPTION")
+  )
+  writeLines(
+    c("Package: nested", "Version: 0.1.0"),
+    file.path(nested_dir, "DESCRIPTION")
+  )
+
+  nested_tar <- file.path(tmp, "nested.tar.gz")
+  withr::with_dir(
+    tmp,
+    utils::tar(
+      nested_tar,
+      files = "my-pkg-main",
+      compression = "gzip",
+      tar = "internal"
+    )
+  )
+  d_nested <- description$new(nested_tar)
+  expect_equal(d_nested$get("Package"), c(Package = "top"))
+
+  # Archive with leading ./ prefix
+  dot_tar <- file.path(tmp, "dot.tar.gz")
+  withr::with_dir(
+    tmp,
+    utils::tar(
+      dot_tar,
+      files = "./my-pkg-main",
+      compression = "gzip",
+      tar = "internal"
+    )
+  )
+  d_dot <- description$new(dot_tar)
+  expect_equal(d_dot$get("Package"), c(Package = "top"))
+})

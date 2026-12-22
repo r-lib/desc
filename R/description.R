@@ -947,7 +947,7 @@ idesc_create_file <- function(self, private, file) {
   }
   stopifnot(is_existing_file(file))
 
-  if (is_package_archive(file)) {
+  if (is_zip_file(file) || is_tar_gz_file(file)) {
     file <- get_description_from_package(file)
   } else {
     private$path <- normalizePath(file)
