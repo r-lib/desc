@@ -41,8 +41,29 @@ is_valid_package_file_name <- function(filename) {
 
 #' @importFrom utils untar unzip
 
+find_description_entry <- function(entries) {
+  normalized <- sub("^\\./", "", entries)
+  matches <- entries[
+    grepl("^[^/\\\\]+/DESCRIPTION$", normalized) &
+      !grepl("^\\.\\.?/", normalized)
+  ]
+  matches <- unique(matches)
+  if (length(matches) == 1) {
+    matches
+  } else {
+    NULL
+  }
+}
+
 con_unzip <- function(archive, pkgname) {
-  filename <- paste0(pkgname, "/", "DESCRIPTION")
+  filename <- if (is.null(pkgname)) {
+    find_description_entry(unzip(archive, list = TRUE)$Name)
+  } else {
+    paste0(pkgname, "/", "DESCRIPTION")
+  }
+  if (is.null(filename)) {
+    return(NULL)
+  }
   con <- unz(archive, filename)
   on.exit(close(con), add = TRUE)
   tmp <- tempfile()
@@ -51,22 +72,39 @@ con_unzip <- function(archive, pkgname) {
 }
 
 con_untar <- function(archive, pkgname) {
-  filename <- paste0(pkgname, "/", "DESCRIPTION")
+  filename <- if (is.null(pkgname)) {
+    con_list <- gzfile(archive, open = "rb")
+    entries <- tryCatch(
+      suppressWarnings(untar(con_list, list = TRUE)),
+      finally = close(con_list)
+    )
+    find_description_entry(entries)
+  } else {
+    paste0(pkgname, "/", "DESCRIPTION")
+  }
+  if (is.null(filename)) {
+    return(NULL)
+  }
   tmp <- tempfile()
-  suppressWarnings(
-    untar(con <- gzfile(archive, open = "rb"), files = filename, exdir = tmp)
-  )
+  con <- gzfile(archive, open = "rb")
   on.exit(close(con), add = TRUE)
-  file.path(tmp, pkgname, "DESCRIPTION")
+  suppressWarnings(
+    untar(con, files = filename, exdir = tmp)
+  )
+  file.path(tmp, filename)
 }
 
 get_description_from_package <- function(file) {
-  package_name <- sub("_.*$", "", basename(file))
+  package_name <- if (is_valid_package_file_name(file)) {
+    sub("_.*$", "", basename(file))
+  } else {
+    NULL
+  }
 
   uncompress <- if (is_zip_file(file)) con_unzip else con_untar
   desc <- uncompress(file, package_name)
 
-  if (!file.exists(desc)) {
+  if (is.null(desc) || !file.exists(desc)) {
     stop("Cannot extract DESCRIPTION from ", sQuote(file))
   }
 
